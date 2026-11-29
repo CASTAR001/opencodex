@@ -57,6 +57,7 @@ test('old settings still route digits through Latin and new roles fall back per 
 })
 test('math is opt-in and keeps the host visual tree when the MathML branch is missing', () => {
   const css = fontCSS({mathFont:[{src:'local("Sample Math")',weight:400,style:'normal'}]})
+  assert.match(css,/msqrt > \*, mroot > :first-child\) \{ padding-block-start: [\d.]+em;/)
   assert.match(css,/@supports \(display: math\)/)
   assert.match(css,/:has\(> math > :not\(annotation\)\) ~ \.katex-html/)
   assert.doesNotMatch(css,/--font-family-(sans|mono)|unicode-range/)

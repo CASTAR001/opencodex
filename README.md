@@ -1,6 +1,6 @@
 # 中英文字体
 
-OpenCode Desktop 的独立 GUI 插件。使用公开 GUI 设置接口，当前版本为 `0.2.0`。
+OpenCode Desktop 的独立 GUI 插件。使用公开 GUI 设置接口，当前版本为 `0.2.1`。
 
 ## 使用
 
