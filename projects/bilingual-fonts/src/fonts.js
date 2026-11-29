@@ -109,6 +109,9 @@ export function fontCSS(faces) {
     const wrapper = '[data-component="markdown"] .katex > .katex-mathml:has(> math > :not(annotation))'
     rules.push('@supports (display: math) {',
       '[data-component="markdown"] math, .ocx-font-preview math { font-family: ' + alias + ', math; }',
+      // Reserve space inside the radical so the bar clears the ink even at
+      // small sizes. For indexed roots only the base receives the padding.
+      ':where([data-component="markdown"], .ocx-font-preview) math :is(msqrt > *, mroot > :first-child) { padding-block-start: .14em; }',
       wrapper + ' { position: static; display: inline; clip: auto; clip-path: none; width: auto; height: auto; overflow: visible; }',
       wrapper + ' ~ .katex-html { display: none; }',
       '}')

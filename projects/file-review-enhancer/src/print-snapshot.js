@@ -8,7 +8,7 @@ const mathAttributes = ('display mathvariant mathcolor mathbackground mathsize d
 
 // Keep MathML layout under the print engine's control (not fixed per-glyph
 // dimensions). Annotations, foreign elements, links and event handlers are omitted.
-function printMath(node, doc) {
+function printMath(node, doc, ink) {
   // The host sanitizer can unwrap an annotation into raw TeX after the
   // presentation tree. Only MathML token elements own printable text.
   if (node.nodeType === 3) {
@@ -20,8 +20,12 @@ function printMath(node, doc) {
   for (const key of mathAttributes) {
     if (node.hasAttribute(key)) el.setAttribute(key,node.getAttribute(key))
   }
+  if (node.matches('msqrt > *, mroot > :first-child')) {
+    const gap = ink(node).paddingBlockStart
+    if (parseFloat(gap) > 0) el.style.paddingBlockStart = gap
+  }
   for (const child of node.childNodes) {
-    const copy = printMath(child, doc)
+    const copy = printMath(child, doc, ink)
     if (copy) el.append(copy)
   }
   return el
@@ -148,7 +152,7 @@ export async function snapshotReader(article, title, loadImage) {
     if (tag === 'math' && node.namespaceURI === mathNS) {
       const style = ink(node)
       if (style.display === 'none' || style.visibility === 'hidden') return
-      const el = printMath(node, page)
+      const el = printMath(node, page, ink)
       for (const name of style.fontFamily.split(',')) families.add(fontKey(name))
       for (const key of ['font-family','font-size','color','direction','display']) {
         el.style.setProperty(key, style.getPropertyValue(key))
