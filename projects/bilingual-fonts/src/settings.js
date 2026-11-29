@@ -1,9 +1,9 @@
 import { createComponent, createEffect, onCleanup } from 'solid-js'
-import { defaults, fields, presets } from './fonts.js'
+import { defaults, fields, groups, presets } from './fonts.js'
 
-function field(ctx, store, faces, resolve, key) {
-  const group = key.startsWith('text') ? 'text' : 'code'
-  const lang = key.endsWith('Zh') ? 'zh' : 'en'
+function field(ctx, store, faces, resolve, key, group) {
+  const lang = {textZh:'zh', codeZh:'zh', textZhFallback:'fallback', codeZhFallback:'fallback',
+    textEn:'latin', codeEn:'en', textDigits:'digits', mathFont:'mathFace'}[key]
   const label = ctx.t(group) + ' · ' + ctx.t(lang)
   const wrap = document.createElement('div')
   wrap.className = 'ocx-font-control'
@@ -35,7 +35,8 @@ function field(ctx, store, faces, resolve, key) {
     synced = value
   }
   function options() {
-    select.replaceChildren(new Option(ctx.t('native'), ''), ...available.map(name => new Option(name,name)),
+    const inheritedLabel = key === 'textDigits' ? 'followLatin' : key.endsWith('Fallback') ? 'systemFallback' : 'native'
+    select.replaceChildren(new Option(ctx.t(inheritedLabel), ''), ...available.map(name => new Option(name,name)),
       new Option(ctx.t('custom'), 'custom'))
     refresh()
   }
@@ -86,14 +87,16 @@ function field(ctx, store, faces, resolve, key) {
 }
 
 export function settingsPage(ctx, store, faces, resolve) {
-  const sections = ['text','code'].map(group => {
-    const preview = document.createElement(group === 'text' ? 'p' : 'pre')
+  const sections = Object.entries(groups).map(([group, keys]) => {
+    const preview = document.createElement(group === 'code' ? 'pre' : 'p')
     preview.className = 'ocx-font-preview'
     preview.setAttribute('aria-label',ctx.t(group) + ' · ' + ctx.t('preview'))
-    preview.textContent = group === 'text' ? ctx.t('textPreview') : 'const 问候 = "Hello，世界";  // 0123456789'
+    if (group === 'math') {
+      preview.innerHTML = '<math><mrow><msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><mfrac><mi>x</mi><msqrt><mi>y</mi></msqrt></mfrac><mi>d</mi><mi>x</mi></mrow></math>'
+    } else preview.textContent = group === 'text' ? ctx.t('textPreview') : 'const 问候 = "Hello，世界";  // 0123456789'
     return createComponent(ctx.ui.SettingsSection,{
       title:ctx.t(group), footer:preview,
-      get children() { return fields.filter(key => key.startsWith(group)).map(key => field(ctx,store,faces,resolve,key)) },
+      get children() { return keys.map(key => field(ctx,store,faces,resolve,key,group)) },
     })
   })
   const reset = createComponent(ctx.ui.Button,{

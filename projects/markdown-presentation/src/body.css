@@ -13,3 +13,5 @@
 [data-timeline-row] [data-slot="session-turn-assistant-content"] [data-component="markdown"] :is(p, td, th) {
   line-break: auto; overflow-wrap: break-word;
 }
+
+[data-timeline-row] [data-component="markdown"] code:not(pre code) { font-size: .93em; }

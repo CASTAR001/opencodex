@@ -14,13 +14,13 @@
 | 编号 | 组件 | 当前状态 |
 |---|---|---|
 | 02 | [代码块增强](projects/code-block-enhancer/README.md) | `0.1.0-alpha.9` · 使用 2.4.0 原生换行与复制，保留限高滚动、行号和 Diff 对照 |
-| 03 | [对话正文增强](projects/markdown-presentation/README.md) | `0.1.0` · 2.4.0 工具组甜橙圆点、成功回复分隔线与中英混排修复 |
+| 03 | [对话正文增强](projects/markdown-presentation/README.md) | `0.1.1` · 2.4.0 工具组甜橙圆点、成功回复分隔线与中英混排修复 |
 | 04 | [上下文压缩折叠](projects/compact-auto-collapse/README.md) | 随 05 完成试验，已作学习存档 |
 | 05 | [任务执行过程折叠](projects/execution-timeline/README.md) | 插件与前端补丁已作学习存档，独立试用版已退役 |
 | 06 | [缓存与生成速度监控](projects/session-metrics/README.md) | `0.1.0-alpha.4` · 实时缓存命中率、TPS 和上下文占用，窄窗口自动隐藏 |
 | 07 | [用量与剩余额度](projects/provider-quota/README.md) | `0.1.0-alpha.8` · 服务商卡片可排序，同一服务商内按额度连接分组。支持 MiMo 中国区个人 Token Plan 官方余量 |
-| 08 | [Markdown 阅读器](projects/file-review-enhancer/README.md) | `0.1.0-alpha.7` · 右栏阅读、脚注往返与自适应表格。PDF 沿用当前主题、字体和栏宽，另支持离线 HTML 与可编辑 Word（需 Pandoc） |
-| 09 | [中英文字体](projects/bilingual-fonts/README.md) | `0.1.0-alpha.1` · 分别设置中西文字体，偏好保存在本机 |
+| 08 | [Markdown 阅读器](projects/file-review-enhancer/README.md) | `0.1.0-alpha.8` · 右栏阅读、脚注往返与自适应表格。PDF 沿用当前主题、字体和栏宽，另支持离线 HTML 与可编辑 Word（需 Pandoc） |
+| 09 | [中英文字体](projects/bilingual-fonts/README.md) | `0.2.0` · 按正文、代码和公式选择字体，支持独立正文数字与中文缺字回退。偏好保存在本机 |
 | 10 | [提示词快捷导航](projects/prompt-navigation/README.md) | `0.1.0-alpha.4` · 左侧提示词刻度、标星与跳转，支持长对话 |
 | 11 | [项目文件夹整理](projects/project-sidebar/README.md) | **已弃用** · 最后版本 `0.1.0-alpha.3`。侧边标签页使用 OpenCode 原生项目分组 |
 | 12 | [插件中文名称](projects/plugin-labels-zh/README.md) | `0.1.2` · 扩展列表默认显示中文，包含「对话文件右栏临时修复」。悬停名称可查看原插件 ID |

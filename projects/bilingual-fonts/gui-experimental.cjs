@@ -28,15 +28,25 @@ var import_solid_js2 = require("solid-js");
 
 // src/fonts.js
 var ranges = {
+  digits: "U+0030-0039",
   en: "U+0020-007E,U+00A0-00B6,U+00B8-024F,U+0300-036F,U+1D00-1DBF,U+1E00-1EFF,U+2010-2013,U+2020-2025,U+20AC,U+2C60-2C7F,U+A720-A7FF,U+AB30-AB6F,U+FB00-FB06",
   zh: "U+00B7,U+2014,U+2018-2019,U+201C-201D,U+2026,U+2E80-2FDF,U+2FF0-303F,U+3100-312F,U+31A0-31BF,U+31C0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE19,U+FE30-FE4F,U+FF01-FF60,U+FFE0-FFE6,U+16FE0-16FFF,U+20000-2FA1F,U+30000-3347F"
 };
-var fields = ["textZh", "textEn", "codeZh", "codeEn"];
+var groups = {
+  text: ["textZh", "textZhFallback", "textEn", "textDigits"],
+  code: ["codeZh", "codeZhFallback", "codeEn"],
+  math: ["mathFont"]
+};
+var fields = Object.values(groups).flat();
 var defaults = Object.fromEntries(fields.map((key) => [key, ""]));
 var chinese = ["PingFang SC", "Hiragino Sans GB", "Kaiti SC", "Noto Sans CJK SC", "Noto Serif CJK SC", "Microsoft YaHei", "SimSun"];
 var presets = {
   textZh: chinese,
   codeZh: chinese,
+  textZhFallback: chinese,
+  codeZhFallback: chinese,
+  textDigits: ["Arial", "Verdana", "Consolas"],
+  mathFont: ["Cambria Math", "Latin Modern Math"],
   textEn: ["Helvetica Neue", "Arial", "Georgia", "Verdana", "Avenir Next"],
   codeEn: ["Menlo", "Monaco", "Courier New", "JetBrains Mono", "Consolas"]
 };
@@ -59,8 +69,17 @@ function faceSource(name, variant) {
     const weight = variant === "regular" ? "Regular" : "Bold";
     names.push("ST" + regional[1] + "-" + regional[2] + "-" + weight);
   }
+  const axis = variant.toLowerCase().includes("italic") ? "Italic" : "Roman";
+  for (const suffix of suffixes[variant]) {
+    const style = suffix.replaceAll(" ", "");
+    names.push(
+      name + " " + suffix,
+      compact + "-" + style,
+      compact + axis + "-" + style,
+      (name + " " + suffix).replaceAll(" ", "-")
+    );
+  }
   if (variant === "regular") names.push(name);
-  for (const suffix of suffixes[variant]) names.push(name + " " + suffix, compact + "-" + suffix.replaceAll(" ", ""));
   return [...new Set(names)].map((s) => "local(" + cssString(s) + ")").join(", ");
 }
 function localFaces() {
@@ -85,17 +104,17 @@ function localFaces() {
 }
 function fontCSS(faces) {
   const rules = [];
-  for (const [kind, token] of [["text", "sans"], ["code", "mono"]]) {
-    const stack = [];
-    for (const language of ["Zh", "En"]) {
-      const key = kind + language;
-      if (!faces[key]?.length) continue;
-      const alias = cssString("ocx-bilingual-" + key);
-      stack.push(alias);
-      for (const { src, weight, style } of faces[key]) {
-        rules.push("@font-face { font-family: " + alias + "; src: " + src + "; font-weight: " + weight + "; font-style: " + style + "; unicode-range: " + ranges[language.toLowerCase()] + "; }");
-      }
+  function addRole(key, range) {
+    const alias = cssString("ocx-bilingual-" + key);
+    for (const { src, weight, style } of faces[key]) {
+      rules.push("@font-face { font-family: " + alias + "; src: " + src + "; font-weight: " + weight + "; font-style: " + style + ";" + (range ? " unicode-range: " + range + ";" : "") + " }");
     }
+    return alias;
+  }
+  for (const [kind, token] of [["text", "sans"], ["code", "mono"]]) {
+    const roles = [[kind + "Zh", ranges.zh], [kind + "ZhFallback", ranges.zh], [kind + "En", ranges.en]];
+    if (kind === "text") roles.unshift(["textDigits", ranges.digits]);
+    const stack = roles.filter(([key]) => faces[key]?.length).map(([key, range]) => addRole(key, range));
     if (!stack.length) continue;
     const native = "--ocx-bilingual-native-" + token;
     const family = "--font-family-" + token;
@@ -103,14 +122,39 @@ function fontCSS(faces) {
     const aliases = kind === "text" ? ["--font-sans", "--font-family-text", "--v2-font-family-sans"] : ["--font-mono", "--v2-font-family-code"];
     rules.push("body { " + family + ": " + [...stack, "var(" + native + ")"].join(", ") + "; " + aliases.map((key) => key + ": var(" + family + ");").join(" ") + (kind === "text" ? " font-family: var(" + family + ");" : "") + " }");
   }
+  if (faces.textDigits?.length) {
+    rules.push(
+      "body { font-variant-numeric: lining-nums tabular-nums; }",
+      ":where(code, pre, kbd, samp, math) { font-variant-numeric: normal; }"
+    );
+  }
+  if (faces.mathFont?.length) {
+    const alias = addRole("mathFont");
+    const wrapper = '[data-component="markdown"] .katex > .katex-mathml:has(> math > :not(annotation))';
+    rules.push(
+      "@supports (display: math) {",
+      '[data-component="markdown"] math, .ocx-font-preview math { font-family: ' + alias + ", math; }",
+      wrapper + " { position: static; display: inline; clip: auto; clip-path: none; width: auto; height: auto; overflow: visible; }",
+      wrapper + " ~ .katex-html { display: none; }",
+      "}"
+    );
+  }
   return rules.join("\n");
 }
 
 // src/settings.js
 var import_solid_js = require("solid-js");
-function field(ctx, store, faces, resolve, key) {
-  const group = key.startsWith("text") ? "text" : "code";
-  const lang = key.endsWith("Zh") ? "zh" : "en";
+function field(ctx, store, faces, resolve, key, group) {
+  const lang = {
+    textZh: "zh",
+    codeZh: "zh",
+    textZhFallback: "fallback",
+    codeZhFallback: "fallback",
+    textEn: "latin",
+    codeEn: "en",
+    textDigits: "digits",
+    mathFont: "mathFace"
+  }[key];
   const label = ctx.t(group) + " \xB7 " + ctx.t(lang);
   const wrap = document.createElement("div");
   wrap.className = "ocx-font-control";
@@ -143,8 +187,9 @@ function field(ctx, store, faces, resolve, key) {
     synced = value;
   }
   function options() {
+    const inheritedLabel = key === "textDigits" ? "followLatin" : key.endsWith("Fallback") ? "systemFallback" : "native";
     select.replaceChildren(
-      new Option(ctx.t("native"), ""),
+      new Option(ctx.t(inheritedLabel), ""),
       ...available.map((name) => new Option(name, name)),
       new Option(ctx.t("custom"), "custom")
     );
@@ -207,16 +252,18 @@ function field(ctx, store, faces, resolve, key) {
   return (0, import_solid_js.createComponent)(ctx.ui.SettingsRow, { title: ctx.t(lang), children: wrap });
 }
 function settingsPage(ctx, store, faces, resolve) {
-  const sections = ["text", "code"].map((group) => {
-    const preview = document.createElement(group === "text" ? "p" : "pre");
+  const sections = Object.entries(groups).map(([group, keys]) => {
+    const preview = document.createElement(group === "code" ? "pre" : "p");
     preview.className = "ocx-font-preview";
     preview.setAttribute("aria-label", ctx.t(group) + " \xB7 " + ctx.t("preview"));
-    preview.textContent = group === "text" ? ctx.t("textPreview") : 'const \u95EE\u5019 = "Hello\uFF0C\u4E16\u754C";  // 0123456789';
+    if (group === "math") {
+      preview.innerHTML = "<math><mrow><msubsup><mo>\u222B</mo><mn>0</mn><mn>1</mn></msubsup><mfrac><mi>x</mi><msqrt><mi>y</mi></msqrt></mfrac><mi>d</mi><mi>x</mi></mrow></math>";
+    } else preview.textContent = group === "text" ? ctx.t("textPreview") : 'const \u95EE\u5019 = "Hello\uFF0C\u4E16\u754C";  // 0123456789';
     return (0, import_solid_js.createComponent)(ctx.ui.SettingsSection, {
       title: ctx.t(group),
       footer: preview,
       get children() {
-        return fields.filter((key) => key.startsWith(group)).map((key) => field(ctx, store, faces, resolve, key));
+        return keys.map((key) => field(ctx, store, faces, resolve, key, group));
       }
     });
   });
@@ -246,15 +293,22 @@ var en = {
   text: "Interface and messages",
   code: "Code",
   zh: "Chinese",
+  latin: "Latin letters",
   en: "Latin letters and numbers",
+  followLatin: "Use the prose Latin font",
+  systemFallback: "System fallback",
+  digits: "Digits (lining and tabular)",
+  fallback: "Chinese fallback",
+  math: "Formulas",
+  mathFace: "Math font",
   native: "Follow OpenCode",
   custom: "Other installed font\u2026",
   name: "Font name",
   example: "Family or PostScript name",
-  missing: "Font unavailable on this device. Using the OpenCode fallback.",
+  missing: "Font unavailable on this device. Using the next available font.",
   reset: "Restore defaults",
   preview: "Preview",
-  textPreview: "Review the update \xB7 \u68C0\u67E5\u8FD9\u6B21\u66F4\u65B0\uFF0C\u660E\u5929\u7EE7\u7EED\u3002"
+  textPreview: "Review the update \xB7 \u68C0\u67E5\u66F4\u65B0\uFF0C\u9884\u7B97 1180 / 9927\u3002"
 };
 var zh = {
   title: "\u4E2D\u82F1\u6587\u5B57\u4F53",
@@ -262,18 +316,25 @@ var zh = {
   text: "\u754C\u9762\u4E0E\u6D88\u606F\u6B63\u6587",
   code: "\u4EE3\u7801",
   zh: "\u4E2D\u6587",
+  latin: "\u897F\u6587",
   en: "\u897F\u6587\u4E0E\u6570\u5B57",
+  followLatin: "\u968F\u6B63\u6587\u897F\u6587",
+  systemFallback: "\u7CFB\u7EDF\u540E\u5907",
+  digits: "\u6B63\u6587\u6570\u5B57\uFF08\u9F50\u7EBF\u7B49\u5BBD\uFF09",
+  fallback: "\u4E2D\u6587\u540E\u5907",
+  math: "\u516C\u5F0F",
+  mathFace: "\u6570\u5B66\u5B57\u4F53",
   native: "\u8DDF\u968F OpenCode",
   custom: "\u5176\u4ED6\u672C\u673A\u5B57\u4F53\u2026",
   name: "\u5B57\u4F53\u540D\u79F0",
   example: "\u5B57\u4F53\u5BB6\u65CF\u540D\u6216 PostScript \u540D",
-  missing: "\u672C\u673A\u672A\u627E\u5230\u8BE5\u5B57\u4F53\uFF0C\u5F53\u524D\u4F7F\u7528 OpenCode \u56DE\u9000\u5B57\u4F53\u3002",
+  missing: "\u672C\u673A\u672A\u627E\u5230\u8BE5\u5B57\u4F53\uFF0C\u5C06\u4F7F\u7528\u540E\u7EED\u5B57\u4F53\u3002",
   reset: "\u6062\u590D\u9ED8\u8BA4",
   preview: "\u9884\u89C8",
-  textPreview: "Review the update \xB7 \u68C0\u67E5\u8FD9\u6B21\u66F4\u65B0\uFF0C\u660E\u5929\u7EE7\u7EED\u3002"
+  textPreview: "Review the update \xB7 \u68C0\u67E5\u66F4\u65B0\uFF0C\u9884\u7B97 1180 / 9927\u3002"
 };
 var plugin_default = import_gui.Plugin.define({
-  stores: { fonts: import_gui.Store.global(import_effect.Schema.Struct(Object.fromEntries(fields.map((key) => [key, import_effect.Schema.String]))), defaults) },
+  stores: { fonts: import_gui.Store.global(import_effect.Schema.Struct(Object.fromEntries(fields.map((key) => [key, import_effect.Schema.optional(import_effect.Schema.String)]))), defaults) },
   i18n: { en, zh },
   setup(ctx) {
     const store = ctx.stores.fonts;
