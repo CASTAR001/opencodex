@@ -2,9 +2,33 @@
 // host stylesheet or executes article markup. All boxes can paginate independently.
 const htmlTags = new Set(('article section div span p h1 h2 h3 h4 h5 h6 header footer aside blockquote pre code kbd samp var b strong i em s del u mark sub sup small a ul ol li dl dt dd table caption thead tbody tfoot tr td th col colgroup hr br wbr img input details summary figure figcaption abbr time bdi bdo').split(' '))
 const svgTags = new Set('svg g path rect circle ellipse line polyline polygon title desc'.split(' '))
-const skip = 'button,[role="button"]:not(img),[data-slot="markdown-code-toolbar"],[data-slot="markdown-code-actions"],[data-slot="markdown-copy-button"],[data-ocx-scroll-track],[data-ocx-code-gutter],.katex-mathml'
+const mathNS = 'http://www.w3.org/1998/Math/MathML'
+const mathTags = new Set(('math semantics mrow mi mn mo ms mtext mspace mfrac msqrt mroot msub msup msubsup munder mover munderover mtable mtr mtd mmultiscripts mprescripts none mstyle mpadded mphantom menclose merror mfenced').split(' '))
+const mathAttributes = ('display mathvariant mathcolor mathbackground mathsize displaystyle scriptlevel stretchy symmetric fence separator form largeop movablelimits accent accentunder lspace rspace minsize maxsize linethickness bevelled notation width height depth voffset columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan rowspan').split(' ')
+
+// Keep MathML layout under the print engine's control (not fixed per-glyph
+// dimensions). Annotations, foreign elements, links and event handlers are omitted.
+function printMath(node, doc) {
+  // The host sanitizer can unwrap an annotation into raw TeX after the
+  // presentation tree. Only MathML token elements own printable text.
+  if (node.nodeType === 3) {
+    if (['mi','mn','mo','ms','mtext'].includes(node.parentElement.localName)) return doc.createTextNode(node.data)
+    return
+  }
+  if (node.namespaceURI !== mathNS || !mathTags.has(node.localName)) return
+  const el = doc.createElementNS(mathNS, node.localName)
+  for (const key of mathAttributes) {
+    if (node.hasAttribute(key)) el.setAttribute(key,node.getAttribute(key))
+  }
+  for (const child of node.childNodes) {
+    const copy = printMath(child, doc)
+    if (copy) el.append(copy)
+  }
+  return el
+}
+const skip = 'button,[role="button"]:not(img),[data-slot="markdown-code-toolbar"],[data-slot="markdown-code-actions"],[data-slot="markdown-copy-button"],[data-ocx-scroll-track],[data-ocx-code-gutter]'
 const paint = ('display box-sizing position top right bottom left vertical-align float clear padding margin border border-top border-right border-bottom border-left border-radius border-collapse border-spacing table-layout caption-side background-color color opacity box-shadow ' +
-  'font-family font-size font-weight font-style font-stretch font-variant font-feature-settings font-variation-settings font-kerning font-optical-sizing line-height letter-spacing word-spacing text-align text-indent text-transform text-decoration text-underline-offset text-wrap-style white-space overflow-wrap word-break hyphens direction writing-mode tab-size list-style-type list-style-position ' +
+  'font-variant-numeric font-family font-size font-weight font-style font-stretch font-variant font-feature-settings font-variation-settings font-kerning font-optical-sizing line-height letter-spacing word-spacing text-align text-indent text-transform text-decoration text-underline-offset text-wrap-style white-space overflow-wrap word-break hyphens direction writing-mode tab-size list-style-type list-style-position ' +
   'align-items align-self justify-content justify-items justify-self gap flex-direction flex-wrap flex-grow flex-shrink flex-basis grid-template-columns grid-template-rows grid-column grid-row transform transform-origin aspect-ratio object-fit appearance accent-color background-image background-size background-position background-repeat mask-image mask-size mask-position mask-repeat fill stroke stroke-width stroke-linecap stroke-linejoin').split(' ')
 const unquote = s => s.trim().replace(/^(['"])(.*)\1$/, '$2')
 const fontKey = s => unquote(s).toLowerCase()
@@ -120,6 +144,18 @@ export async function snapshotReader(article, title, loadImage) {
     if (node.nodeType === 3) { parent.append(node.data); return }
     if (node.nodeType !== 1 || node.matches(skip)) return
     const tag = node.localName, svg = node.namespaceURI === 'http://www.w3.org/2000/svg'
+    if (node.classList.contains('katex-mathml') && ink(node).position === 'absolute') return
+    if (tag === 'math' && node.namespaceURI === mathNS) {
+      const style = ink(node)
+      if (style.display === 'none' || style.visibility === 'hidden') return
+      const el = printMath(node, page)
+      for (const name of style.fontFamily.split(',')) families.add(fontKey(name))
+      for (const key of ['font-family','font-size','color','direction','display']) {
+        el.style.setProperty(key, style.getPropertyValue(key))
+      }
+      parent.append(el)
+      return
+    }
     if (!(svg ? svgTags : htmlTags).has(tag) || tag==='input' && node.type!=='checkbox') return
     const style = ink(node)
     if (style.display === 'none' || style.visibility === 'hidden' || node.hidden) return

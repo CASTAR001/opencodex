@@ -97,3 +97,5 @@
   text-decoration: underline; text-underline-offset: .16em;
 }
 [data-ocx-reader] :is(a,li):focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 3px; border-radius: 2px; }
+
+[data-ocx-reader] [data-component="markdown"] code:not(pre code) { font-size: .93em; }
